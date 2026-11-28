@@ -1049,6 +1049,19 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
     <a class="card" href="#indonesia-server" data-open="indonesia-server"><div class="thumb ph"><img src="INDONESIA SERVER.jpg" alt="Indonesia Server" loading="lazy" decoding="async"></div><p>Indonesia Server</p></a>
   </div>
 
+  <section class="recent-topups" id="recentTopups" aria-labelledby="recentTopupsTitle">
+    <div class="recent-topups-head">
+      <div><span class="recent-live-dot"></span><span class="recent-kicker">LIVE ACTIVITY</span>
+        <h2 id="recentTopupsTitle">সাম্প্রতিক টপ-আপ</h2>
+        <p>আমাদের গ্রাহকদের সাম্প্রতিক অর্ডারসমূহ</p>
+      </div>
+      <span class="recent-count" id="recentTopupCount">লাইভ</span>
+    </div>
+    <div class="recent-topups-list" id="recentTopupsList" aria-live="polite">
+      <div class="recent-topups-empty">সাম্প্রতিক অর্ডার লোড হচ্ছে...</div>
+    </div>
+  </section>
+
   <div class="sec"><h2><em>UID CHECKER & FREE FIRE TOOLS</em></h2></div>
   <div class="grid">
     <a class="card" href="#uid-checker" data-open="uid-checker"><div class="thumb ph"><img src="uid checker.jpg" alt="UID Checker" loading="lazy" decoding="async"></div><p>UID Checker</p></a>
@@ -3850,6 +3863,29 @@ body.sf-dark .acc-feature-heading{border-color:#30415d}
 @media(max-width:380px){.brand-name{font-size:12px;letter-spacing:-.45px;margin-left:0}.hd{gap:6px}.logo{max-width:58px;height:40px}.hr{gap:7px}.wallet{padding-left:10px;padding-right:11px}}
 @media(prefers-reduced-motion:no-preference){.brand-name{transition:color .2s ease}}
 body.sf-dark .brand-name{color:#eff6ff}
+
+
+/* Recent public top-up activity */
+.recent-topups{margin:22px 0 26px;padding:17px;border:1px solid #dce6f7;border-radius:20px;background:linear-gradient(145deg,#f8fbff,#fff);box-shadow:0 10px 28px -22px rgba(30,64,175,.55)}
+.recent-topups-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.recent-topups-head h2{margin:5px 0 3px;font-size:19px;font-weight:900;color:#14264a}
+.recent-topups-head p{margin:0;color:#71809b;font-size:12px}
+.recent-kicker{font-size:10px;letter-spacing:1.1px;font-weight:900;color:#2563eb}
+.recent-live-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#16a34a;margin-right:6px;box-shadow:0 0 0 4px #dcfce7}
+.recent-count{flex-shrink:0;padding:6px 10px;border-radius:999px;background:#eaf2ff;color:#2456ad;font-size:11px;font-weight:800}
+.recent-topups-list{display:grid;gap:9px}
+.recent-topup-item{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid #e7edf7;border-radius:14px;background:#fff;min-width:0}
+.recent-topup-avatar{width:38px;height:38px;flex-shrink:0;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#2563eb,#60a5fa);color:#fff;font-size:17px;font-weight:900}
+.recent-topup-info{min-width:0;flex:1}
+.recent-topup-name{font-size:13px;font-weight:850;color:#172554;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-topup-package{margin-top:3px;font-size:11.5px;color:#71809b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-topup-right{text-align:right;flex-shrink:0}
+.recent-topup-price{font-size:13px;font-weight:900;color:#14532d}
+.recent-topup-status{display:inline-block;margin-top:4px;padding:3px 7px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:9px;font-weight:800}
+.recent-topup-status.completed{background:#dcfce7;color:#166534}
+.recent-topup-status.processing{background:#fef3c7;color:#92400e}
+.recent-topups-empty{padding:18px 10px;text-align:center;color:#8290a8;font-size:12px}
+@media(max-width:380px){.recent-topups{padding:13px}.recent-topup-item{gap:8px;padding:9px}.recent-topup-avatar{width:34px;height:34px}}
 </style>
 
 <script id="siam-name-generators">
@@ -3915,6 +3951,41 @@ body.sf-dark .brand-name{color:#eff6ff}
  close.addEventListener('click',hide);
  modal.addEventListener('click',e=>{if(e.target===modal)hide();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+})();
+</script>
+
+
+<script>
+(function(){
+  var box=document.getElementById('recentTopupsList');
+  var count=document.getElementById('recentTopupCount');
+  if(!box)return;
+  function safe(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function ago(t){
+    if(!t)return 'সাম্প্রতিক';
+    var mins=Math.max(0,Math.floor((Date.now()-t)/60000));
+    if(mins<1)return 'এইমাত্র';
+    if(mins<60)return mins+' মিনিট আগে';
+    var hrs=Math.floor(mins/60);
+    if(hrs<24)return hrs+' ঘণ্টা আগে';
+    return Math.floor(hrs/24)+' দিন আগে';
+  }
+  async function load(){
+    try{
+      var r=await fetch('/api/public/recent-orders',{cache:'no-store'});
+      if(!r.ok)throw new Error('load failed');
+      var data=await r.json(), orders=Array.isArray(data.orders)?data.orders:[];
+      count.textContent=orders.length+'টি অর্ডার';
+      if(!orders.length){box.innerHTML='<div class="recent-topups-empty">এখনো কোনো টপ-আপ অর্ডার নেই। আপনার অর্ডার এখানে দেখা যাবে।</div>';return;}
+      box.innerHTML=orders.map(function(o){
+        var status=o.status==='completed'?'Completed':o.status==='processing'?'Processing':'Pending';
+        var cls=o.status==='completed'?'completed':o.status==='processing'?'processing':'';
+        var initial=(String(o.name||'G').trim().charAt(0)||'G').toUpperCase();
+        return '<article class="recent-topup-item"><div class="recent-topup-avatar">'+safe(initial)+'</div><div class="recent-topup-info"><div class="recent-topup-name">'+safe(o.name||'একজন গ্রাহক')+'</div><div class="recent-topup-package">'+safe(o.package||'টপ আপ')+' · '+safe(ago(Number(o.createdAt)||0))+'</div></div><div class="recent-topup-right"><div class="recent-topup-price">৳'+safe(Number(o.price||0).toFixed(0))+'</div><span class="recent-topup-status '+cls+'">'+status+'</span></div></article>';
+      }).join('');
+    }catch(e){box.innerHTML='<div class="recent-topups-empty">অর্ডার তালিকা এই মুহূর্তে লোড করা যাচ্ছে না।</div>';}
+  }
+  load();setInterval(load,30000);
 })();
 </script>
 

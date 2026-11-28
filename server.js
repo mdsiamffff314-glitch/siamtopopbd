@@ -893,6 +893,24 @@ async function walletApi(req, res, pathname) {
 
 async function handleApi(req, res, pathname) {
   try {
+    // Public, privacy-safe recent top-up feed for the home page.
+    // Never expose email, Firebase UID, game UID, transaction ID or payment details.
+    if (req.method === 'GET' && pathname === '/api/public/recent-orders') {
+      const ledger = await loadWalletLedger();
+      const orders = (ledger.orders || [])
+        .filter(x => x && x.status !== 'rejected')
+        .slice()
+        .sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0))
+        .slice(0, 20)
+        .map(x => ({
+          name: String(x.name || 'একজন গ্রাহক').trim().slice(0, 60) || 'একজন গ্রাহক',
+          package: String(x.product || 'টপ আপ').slice(0, 100),
+          price: Number(x.price) || 0,
+          createdAt: Number(x.createdAt) || 0,
+          status: String(x.status || 'pending')
+        }));
+      return sendJson(res, 200, { orders });
+    }
     if (pathname.startsWith('/api/wallet/')) return await walletApi(req, res, pathname);
     if (pathname.startsWith('/api/admin/orders')) {
       if (!isAuthed(req)) return sendJson(res, 401, { error: 'অ্যাডমিন লগইন করুন' });
