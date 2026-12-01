@@ -789,6 +789,64 @@ async function verifyFirebaseUser(req) {
   if (!ok) throw new Error('লগইন টোকেন যাচাই ব্যর্থ');
   return { uid: payload.sub, email: String(payload.email || '').slice(0, 180), name: String(payload.name || '').slice(0, 100) };
 }
+// MYSAIT production integration. The secret is read only from the Render environment.
+const MYSAIT_API_KEY = String(process.env.MYSAIT_API_KEY || '').trim();
+const MYSAIT_BASE_URL = 'https://mysait.shop';
+function getMysaitPackage(productKey, productName) {
+  const name = String(productName || '').trim().toLowerCase();
+  const numeric = name.match(/^(\d+)\s*diamond(?:s)?$/i);
+  if (productKey === 'uid') {
+    if (name === 'weekly') return { code: 'shell', package: 'weekly', qty: 1 };
+    if (name === 'monthly') return { code: 'shell', package: 'monthly', qty: 1 };
+    if (numeric && ['115','240','610','1240','2530'].includes(numeric[1])) return { code: 'shell', package: numeric[1], qty: 1 };
+  }
+  if (productKey === 'wm') {
+    const m = name.match(/^(\d+)x\s*weekly$/i);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 5) return { code: 'shell', package: 'weekly', qty: Number(m[1]) };
+    const mo = name.match(/^(\d+)x\s*monthly$/i);
+    if (mo && Number(mo[1]) >= 1 && Number(mo[1]) <= 3) return { code: 'shell', package: 'monthly', qty: Number(mo[1]) };
+    if (name === 'weekly') return { code: 'shell', package: 'weekly', qty: 1 };
+    if (name === 'monthly') return { code: 'shell', package: 'monthly', qty: 1 };
+  }
+  if (productKey === 'wl') {
+    const m = name.match(/^(\d+)x\s*weekly lite$/i);
+    if (m && Number(m[1]) >= 1 && Number(m[1]) <= 5) return { code: 'shell', package: 'lite', qty: Number(m[1]) };
+  }
+  if (productKey === 'lu' && name === 'full level up (1270 diamond)') return { code: 'shell', package: 'fulllevelup', qty: 1 };
+  if (productKey === 'in') {
+    if (name === 'weekly (indo)') return { code: 'indoshell', package: 'weekly', qty: 1 };
+    if (name === 'monthly (indo)') return { code: 'indoshell', package: 'monthly', qty: 1 };
+    const im = name.match(/^(50|70|140|355|720)\s*diamond\s*\(indo\)$/i);
+    if (im) return { code: 'indoshell', package: im[1], qty: 1 };
+  }
+  return null;
+}
+async function submitMysaitTopup(order) {
+  if (!MYSAIT_API_KEY) throw new Error('Render Environment-এ MYSAIT_API_KEY সেট করা নেই');
+  const pkg = getMysaitPackage(order.productKey, order.product);
+  if (!pkg) throw new Error('এই প্যাকেজের MYSAIT Package Code এখনো ম্যাপ করা হয়নি। টাকা কাটা হয়নি।');
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(MYSAIT_BASE_URL + '/topup', {
+      method: 'POST',
+      headers: { 'api-key': MYSAIT_API_KEY, 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({ orderid: order.id, playerid: order.gameUid, code: pkg.code, package: pkg.package, qty: pkg.qty }),
+      signal: controller.signal
+    });
+    const raw = await response.text();
+    let data; try { data = JSON.parse(raw); } catch (_) { data = { message: raw.slice(0, 300) }; }
+    if (!response.ok || data.success === false || data.status === 'failed' || data.status === 'error') {
+      const message = data.message || data.error || data.detail || ('MYSAIT HTTP ' + response.status);
+      throw new Error(String(message).slice(0, 240));
+    }
+    return data;
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('MYSAIT API response timeout; অর্ডারের অবস্থা Dashboard-এ যাচাই করুন।');
+    throw e;
+  } finally { clearTimeout(timeout); }
+}
+
 function walletBalance(ledger, uid) {
   const added = ledger.deposits.filter(x => x.uid === uid && x.status === 'approved').reduce((n, x) => n + Number(x.amount), 0);
   const spent = (ledger.orders || []).filter(x => x.uid === uid && x.paymentType !== 'manual' && ['pending','processing','completed'].includes(x.status)).reduce((n, x) => n + Number(x.price), 0);
@@ -869,10 +927,19 @@ async function walletApi(req, res, pathname) {
     if (!matched || Number(matched.price) !== price || !Number.isFinite(price) || price <= 0) return sendJson(res, 400, { error: 'প্যাকেজ/মূল্য সঠিক নয়। পেজ রিফ্রেশ করে আবার চেষ্টা করুন।' });
     if (!/^\d{6,24}$/.test(uid)) return sendJson(res, 400, { error: 'সঠিক Free Fire UID দিন' });
     if (walletBalance(ledger, user.uid) < price) return sendJson(res, 400, { error: 'আপনার Wallet-এ পর্যাপ্ত টাকা নেই' });
-    const rec = { id: crypto.randomBytes(12).toString('hex'), uid: user.uid, email: user.email, name: user.name, gameUid: uid, productKey, product: matched.name || product, price, status: 'pending', createdAt: Date.now(), updatedAt: Date.now(), note: 'অ্যাডমিন যাচাই/ডেলিভারি অপেক্ষমাণ' };
+    const rec = { id: crypto.randomBytes(12).toString('hex'), uid: user.uid, email: user.email, name: user.name, gameUid: uid, productKey, product: matched.name || product, price, status: 'pending', createdAt: Date.now(), updatedAt: Date.now(), note: 'MYSAIT-এ অর্ডার পাঠানো হচ্ছে' };
+    let providerResult;
+    try { providerResult = await submitMysaitTopup(rec); }
+    catch (e) { return sendJson(res, 502, { error: 'MYSAIT অর্ডার গ্রহণ করেনি: ' + e.message, charged: false }); }
+    rec.provider = 'MYSAIT';
+    rec.providerOrderId = String(providerResult.orderid || rec.id);
+    rec.providerStatus = String(providerResult.status || (providerResult.success ? 'processing' : 'unknown'));
+    rec.status = ['success','completed'].includes(rec.providerStatus.toLowerCase()) ? 'completed' : 'processing';
+    rec.note = rec.status === 'completed' ? 'MYSAIT ডেলিভারি সম্পন্ন দেখিয়েছে' : 'MYSAIT অর্ডার গ্রহণ করেছে; ডেলিভারি চলছে';
+    rec.providerResponse = { status: rec.providerStatus, nickname: providerResult.nickname || providerResult.player_nickname || '', diamondsSent: providerResult.diamonds_sent || providerResult.sent || '' };
     ledger.orders = ledger.orders || [];
     ledger.orders.push(rec); await saveWalletLedger(ledger);
-    return sendJson(res, 201, { ok: true, message: 'অর্ডার গ্রহণ করা হয়েছে। ডেলিভারি নিশ্চিত না হওয়া পর্যন্ত My Orders-এ Pending দেখাবে।', order: rec, balance: walletBalance(ledger, user.uid) });
+    return sendJson(res, 201, { ok: true, message: rec.note, order: rec, balance: walletBalance(ledger, user.uid) });
   }
   if (req.method === 'POST' && pathname === '/api/wallet/deposit') {
     const body = await readJson(req, 8192);
