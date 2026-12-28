@@ -956,6 +956,7 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 <link rel="manifest" href="/app.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>.siam-profile-image-only{cursor:default!important;pointer-events:none!important}.siam-profile-image-only img{display:block;width:100%;height:auto;object-fit:cover}.siam-profile-image-only .siam-banner-copy,.siam-profile-image-only .siam-banner-arrow{display:none!important}</style>
 </head>
 <body>
 <video id="siamPinkBgVideo" autoplay muted loop playsinline preload="auto" aria-hidden="true">
@@ -1029,15 +1030,7 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 
 
 
-  <button type="button" class="siam-profile-banner" id="siamProfileOpen" aria-label="সিয়ামের পরিচিতি দেখতে ক্লিক করুন">
-    <img src="siam-profile.jpg" alt="সিয়ামের ছবি">
-    <span class="siam-banner-copy">
-      <span class="siam-banner-title">SIAM — আমার পরিচিতি</span>
-      <span class="siam-banner-sub">Founder · SIAM TOP UP FF</span>
-      <span class="siam-banner-cta">আমার সম্পর্কে জানতে ক্লিক করুন</span>
-    </span>
-    <span class="siam-banner-arrow">›</span>
-  </button>
+  <div class="siam-profile-banner siam-profile-image-only" aria-label="সিয়ামের ছবি"><img src="siam-profile.jpg" alt="সিয়ামের ছবি"></div>
 <div class="sf-toolbar" aria-label="Quick features">
     <button class="sf-tool" data-sf-open="notifications">🔔 Notifications</button><button class="sf-tool" data-sf-open="coupon">🎟 Coupon</button><button class="sf-tool" data-sf-open="refer">🎁 Refer & Earn</button><button class="sf-tool" data-sf-open="tracking">📦 Track Order</button><button class="sf-tool" data-sf-open="review">⭐ Review</button><button class="sf-tool" data-sf-open="saveduid">🆔 Saved UID</button><button class="sf-tool" data-sf-open="reorder">🔁 Reorder</button><button class="sf-tool" data-sf-open="invoice">🧾 Invoice</button><button class="sf-tool" data-sf-open="rewards">🏆 Rewards</button><button class="sf-tool" data-sf-open="theme">🌙 Theme</button><button class="sf-tool" data-sf-open="faq">❓ Help</button><button class="sf-tool" data-sf-open="pricealert">🔔 Price Alert</button><button class="sf-tool" data-sf-open="payments">💳 Payments</button><button class="sf-tool" data-sf-open="leaderboard">🥇 Top Buyers</button><button class="sf-tool" data-sf-open="stock">📦 Stock</button><button class="sf-tool" data-sf-open="bestdeal">💎 Best Deal</button>
   </div>
@@ -3992,25 +3985,7 @@ body.sf-dark .brand-name{color:#eff6ff}
 })();
 </script>
 
-<style>
-#siam-install-fab{position:fixed;left:8px;top:42%;z-index:2147483647;background:linear-gradient(135deg,#ffb800,#ff6b00);color:#171717;border:2px solid #fff;border-radius:14px;padding:10px 12px;font:800 12px system-ui;box-shadow:0 5px 18px #0005;writing-mode:vertical-rl;transform:rotate(180deg);display:none}
-#siam-install-fab.show{display:block}
-</style>
-<button id="siam-install-fab" type="button" aria-label="Install Siam Top Up FF app">📲 অ্যাপ ইনস্টল</button>
-<script>
-(function(){
- var btn=document.getElementById('siam-install-fab'), deferred=null;
- if(!btn)return;
- window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
- btn.addEventListener('click',async function(){
-  if(deferred){deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;}
-  else{alert('Chrome মেনু (⋮) থেকে “Install app” বা “Add to Home screen” নির্বাচন করুন।');}
- });
- window.addEventListener('appinstalled',function(){btn.classList.remove('show');});
- function show(){if(!window.matchMedia('(display-mode: standalone)').matches)btn.classList.add('show');}
- setTimeout(show,10000);setInterval(show,10000);
-})();
-</script>
+
 
 </body>
 </html>
