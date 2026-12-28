@@ -953,6 +953,9 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;bac
 @media(max-width:480px){.siam-profile-banner{min-height:132px;padding:10px 9px;border-radius:17px;background-size:100% 100%}.siam-profile-banner .siam-banner-copy{margin-left:27%;max-width:65%;gap:4px}.siam-profile-banner .siam-banner-title{font-size:15px}.siam-profile-banner .siam-banner-sub{font-size:10px}.siam-profile-banner .siam-banner-cta{font-size:10px;padding:5px 8px}.siam-profile-banner .siam-banner-arrow{font-size:20px}.siam-profile-cover{height:165px}}
 
 </style>
+<link rel="manifest" href="/app.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body>
 <video id="siamPinkBgVideo" autoplay muted loop playsinline preload="auto" aria-hidden="true">
@@ -3986,6 +3989,26 @@ body.sf-dark .brand-name{color:#eff6ff}
     }catch(e){box.innerHTML='<div class="recent-topups-empty">অর্ডার তালিকা এই মুহূর্তে লোড করা যাচ্ছে না।</div>';}
   }
   load();setInterval(load,30000);
+})();
+</script>
+
+<style>
+#siam-install-fab{position:fixed;left:8px;top:42%;z-index:2147483647;background:linear-gradient(135deg,#ffb800,#ff6b00);color:#171717;border:2px solid #fff;border-radius:14px;padding:10px 12px;font:800 12px system-ui;box-shadow:0 5px 18px #0005;writing-mode:vertical-rl;transform:rotate(180deg);display:none}
+#siam-install-fab.show{display:block}
+</style>
+<button id="siam-install-fab" type="button" aria-label="Install Siam Top Up FF app">📲 অ্যাপ ইনস্টল</button>
+<script>
+(function(){
+ var btn=document.getElementById('siam-install-fab'), deferred=null;
+ if(!btn)return;
+ window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;});
+ btn.addEventListener('click',async function(){
+  if(deferred){deferred.prompt();try{await deferred.userChoice;}catch(e){}deferred=null;}
+  else{alert('Chrome মেনু (⋮) থেকে “Install app” বা “Add to Home screen” নির্বাচন করুন।');}
+ });
+ window.addEventListener('appinstalled',function(){btn.classList.remove('show');});
+ function show(){if(!window.matchMedia('(display-mode: standalone)').matches)btn.classList.add('show');}
+ setTimeout(show,10000);setInterval(show,10000);
 })();
 </script>
 
